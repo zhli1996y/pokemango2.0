@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>文字宝可梦 · 旅途</title>
+    <style>
+        * {
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a2a2a;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .game-wrapper {
+            max-width: 800px;
+            width: 100%;
+            background: #1e2a2a;
+            border-radius: 28px;
+            box-shadow: 0 15px 25px rgba(0,0,0,0.6);
+            border: 2px solid #b87c4f;
+            overflow: hidden;
+        }
+
+        /* 状态栏 */
+        .status-bar {
+            background: #0f1a1a;
+            padding: 10px 16px;
+            color: #ffefb9;
+            font-weight: bold;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            border-bottom: 1px solid #c9a87b;
+            font-size: 13px;
+        }
+
+        .status-bar span {
+            background: #2a3b2a;
+            padding: 3px 12px;
+            border-radius: 30px;
+        }
+
+        /* 地图区域 (网格) */
+        .map-area {
+            background: #2c4a3a;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            border-bottom: 2px solid #5a7a5a;
+        }
+
+        .map-grid {
+            display: inline-grid;
+            background: #3a5a4a;
+            gap: 2px;
+            padding: 4px;
+            border-radius: 12px;
+            box-shadow: inset 0 0 0 2px #6f9e7a;
+        }
+
+        .tile {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            background: #4f7e62;
+            border-radius: 6px;
+            transition: 0.05s linear;
+            font-weight: bold;
+            text-shadow: 0 0 2px black;
+        }
+
+        .tile-player {
+            background: #f7d44a;
+            box-shadow: 0 0 0 2px #ffaa33;
+            transform: scale(0.95);
+        }
+
+        .tile-wall {
+            background: #5a4a3a;
+            color: #9a8a7a;
+        }
+
+        .tile-grass {
+            background: #5f9e6e;
+        }
+
+        .tile-town {
+            background: #b87c4f;
+        }
+
+        .tile-gym {
+            background: #b56576;
+        }
+
+        .tile-door {
+            background: #ddbb77;
+            color: #886622;
+        }
+
+        /* 日志区 */
+        .game-log {
+            background: #0a1818;
+            color: #d4f1f9;
+            min-height: 240px;
+            max-height: 260px;
+            overflow-y: auto;
+            padding: 14px;
+            font-size: 13px;
+            line-height: 1.5;
+            font-family: monospace;
+        }
+
+        .log-entry {
+            border-left: 3px solid #f7d44a;
+            padding-left: 10px;
+            margin: 6px 0;
+        }
+
+        /* 按钮区 */
+        .controls {
+            background: #2a3a2e;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .direction-pad {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .dir-btn {
+            background: #5a4a3a;
+            border: none;
+            font-size: 26px;
+            font-weight: bold;
+            padding: 6px 20px;
+            border-radius: 40px;
+            cursor: pointer;
+            color: #ffefc0;
+            box-shadow: 0 3px 0 #2a2418;
+            font-family: monospace;
+        }
+
+        .dir-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #2a2418;
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .game-btn {
+            background: #6c8e6a;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 50px;
+            font-weight: bold;
+            font-family: monospace;
+            font-size: 13px;
+            cursor: pointer;
+            color: white;
+            box-shadow: 0 2px 3px black;
+        }
+
+        .game-btn:active {
+            transform: translateY(1px);
+        }
+
+        .btn-primary {
+            background: #b87c4f;
+        }
+
+        .btn-catch {
+            background: #f7b32b;
+            color: #2a2418;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            transform: none;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+<div class="game-wrapper">
+    <div class="status-bar">
+        <span>📍 <span id="area-name">真新镇</span></span>
+        <span>🏅 徽章: <span id="badge-count">0</span>/8</span>
+        <span>💰 ¥<span id="money">3000</span></span>
+        <span>🎒 伤药:<span id="potion-num">5</span> 球:<span id="ball-num">10</span></span>
+    </div>
+    <div class="map-area">
+        <div id="map-grid" class="map-grid"></div>
+    </div>
+    <div class="game-log" id="game-log">
+        <div class="log-entry">✨ 欢迎来到宝可梦世界！</div>
+        <div class="log-entry">🌟 点击方向键移动，草丛中可能遇到野生宝可梦。</div>
+        <div class="log-entry">🏛️ 进入道馆可挑战馆主，获得徽章！</div>
+    </div>
+    <div class="controls">
+        <div class="direction-pad">
+            <button class="dir-btn" id="move-up">▲</button>
+            <button class="dir-btn" id="move-left">◀</button>
+            <button class="dir-btn" id="move-down">▼</button>
+            <button class="dir-btn" id="move-right">▶</button>
+        </div>
+        <div class="action-buttons" id="action-buttons">
+            <button class="game-btn btn-primary" id="btn-attack" disabled>⚔️ 攻击</button>
+            <button class="game-btn" id="btn-item" disabled>🍎 伤药</button>
+            <button class="game-btn btn-catch" id="btn-catch" disabled>⚾ 捕捉</button>
+            <button class="game-btn" id="btn-run" disabled>🏃 逃跑</button>
+            <button class="game-btn" id="btn-switch" disabled>🔄 换宠</button>
+            <button class="game-btn" id="btn-interact" disabled>💬 对话</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ======================= 宝可梦数据库 (45种) =======================
+    const POKEMON_LIST = [
+        { id:1, name:"妙蛙种子", type:"草", baseHp:45, baseAtk:49, baseDef:49, baseSpeed:45, catchRate:45, expYield:64, evo:null },
+        { id:2, name:"妙蛙草", type:"草", baseHp:60, baseAtk:62, baseDef:63, baseSpeed:60, catchRate:45, expYield:142, evo:null },
+        { id:3, name:"妙蛙花", type:"草", baseHp:80, baseAtk:82, baseDef:83, baseSpeed:80, catchRate:45, expYield:236, evo:null },
+        { id:4, name:"小火龙", type:"火", baseHp:39, baseAtk:52, baseDef:43, baseSpeed:65, catchRate:45, expYield:62, evo:null },
+        { id:5, name:"火恐龙", type:"火", baseHp:58, baseAtk:64, baseDef:58, baseSpeed:80, catchRate:45, expYield:142, evo:null },
+        { id:6, name:"喷火龙", type:"火", baseHp:78, baseAtk:84, baseDef:78, baseSpeed:100, catchRate:45, expYield:240, evo:null },
+        { id:7, name:"杰尼龟", type:"水", baseHp:44, baseAtk:48, baseDef:65, baseSpeed:43, catchRate:45, expYield:63, evo:null },
+        { id:8, name:"卡咪龟", type:"水", baseHp:59, baseAtk:63, baseDef:80, baseSpeed:58, catchRate:45, expYield:142, evo:null },
+        { id:9, name:"水箭龟", type:"水", baseHp:79, baseAtk:83, baseDef:100, baseSpeed:78, catchRate:45, expYield:239, evo:null },
+        { id:10, name:"绿毛虫", type:"虫", baseHp:45, baseAtk:30, baseDef:35, baseSpeed:45, catchRate:255, expYield:39, evo:null },
+        { id:11, name:"铁甲蛹", type:"虫", baseHp:50, baseAtk:20, baseDef:55, baseSpeed:30, catchRate:120, expYield:72, evo:null },
+        { id:12, name:"巴大蝶", type:"虫/飞", baseHp:60, baseAtk:45, baseDef:50, baseSpeed:70, catchRate:45, expYield:178, evo:null },
+        { id:13, name:"波波", type:"飞行", baseHp:40, baseAtk:45, baseDef:40, baseSpeed:56, catchRate:255, expYield:50, evo:null },
+        { id:14, name:"比比鸟", type:"飞行", baseHp:63, baseAtk:60, baseDef:55, baseSpeed:71, catchRate:120, expYield:113, evo:null },
+        { id:15, name:"大比鸟", type:"飞行", baseHp:83, baseAtk:80, baseDef:75, baseSpeed:101, catchRate:45, expYield:172, evo:null },
+        { id:16, name:"小拉达", type:"普通", baseHp:30, baseAtk:56, baseDef:35, baseSpeed:72, catchRate:255, expYield:51, evo:null },
+        { id:17, name:"拉达", type:"普通", baseHp:55, baseAtk:81, baseDef:60, baseSpeed:97, catchRate:127, expYield:116, evo:null },
+        { id:18, name:"皮卡丘", type:"电", baseHp:35, baseAtk:55, baseDef:40, baseSpeed:90, catchRate:190, expYield:112, evo:"雷丘" },
+        { id:19, name:"雷丘", type:"电", baseHp:60, baseAtk:90, baseDef:55, baseSpeed:110, catchRate:75, expYield:218, evo:null },
+        { id:20, name:"可达鸭", type:"水", baseHp:50, baseAtk:52, baseDef:48, baseSpeed:55, catchRate:190, expYield:80, evo:null },
+        { id:21, name:"哥达鸭", type:"水", baseHp:80, baseAtk:82, baseDef:78, baseSpeed:85, catchRate:75, expYield:175, evo:null },
+        { id:22, name:"腕力", type:"格斗", baseHp:70, baseAtk:80, baseDef:50, baseSpeed:35, catchRate:180, expYield:75, evo:null },
+        { id:23, name:"豪力", type:"格斗", baseHp:80, baseAtk:100, baseDef:70, baseSpeed:45, catchRate:90, expYield:142, evo:null },
+        { id:24, name:"怪力", type:"格斗", baseHp:90, baseAtk:130, baseDef:80, baseSpeed:55, catchRate:45, expYield:227, evo:null },
+        { id:25, name:"小拳石", type:"岩石", baseHp:40, baseAtk:80, baseDef:100, baseSpeed:20, catchRate:255, expYield:73, evo:null },
+        { id:26, name:"隆隆石", type:"岩石", baseHp:55, baseAtk:95, baseDef:115, baseSpeed:35, catchRate:120, expYield:137, evo:null },
+        { id:27, name:"隆隆岩", type:"岩石", baseHp:80, baseAtk:110, baseDef:130, baseSpeed:45, catchRate:45, expYield:218, evo:null },
+        { id:28, name:"鬼斯", type:"幽灵", baseHp:30, baseAtk:35, baseDef:30, baseSpeed:80, catchRate:190, expYield:95, evo:null },
+        { id:29, name:"鬼斯通", type:"幽灵", baseHp:45, baseAtk:50, baseDef:45, baseSpeed:95, catchRate:90, expYield:142, evo:null },
+        { id:30, name:"耿鬼", type:"幽灵", baseHp:60, baseAtk:65, baseDef:60, baseSpeed:110, catchRate:45, expYield:225, evo:null },
+        { id:31, name:"超音蝠", type:"毒/飞", baseHp:40, baseAtk:45, baseDef:35, baseSpeed:55, catchRate:255, expYield:49, evo:null },
+        { id:32, name:"大嘴蝠", type:"毒/飞", baseHp:75, baseAtk:70, baseDef:70, baseSpeed:90, catchRate:90, expYield:159, evo:null },
+        { id:33, name:"叉字蝠", type:"毒/飞", baseHp:85, baseAtk:90, baseDef:80, baseSpeed:130, catchRate:45, expYield:241, evo:null },
+        { id:34, name:"伊布", type:"普通", baseHp:55, baseAtk:55, baseDef:50, baseSpeed:55, catchRate:45, expYield:65, evo:null },
+        { id:35, name:"水伊布", type:"水", baseHp:130, baseAtk:65, baseDef:60, baseSpeed:65, catchRate:45, expYield:184, evo:null },
+        { id:36, name:"雷伊布", type:"电", baseHp:65, baseAtk:65, baseDef:60, baseSpeed:130, catchRate:45, expYield:184, evo:null },
+        { id:37, name:"火伊布", type:"火", baseHp:65, baseAtk:130, baseDef:60, baseSpeed:65, catchRate:45, expYield:184, evo:null },
+        { id:38, name:"卡比兽", type:"普通", baseHp:160, baseAtk:110, baseDef:65, baseSpeed:30, catchRate:25, expYield:189, evo:null },
+        { id:39, name:"迷你龙", type:"龙", baseHp:41, baseAtk:64, baseDef:45, baseSpeed:50, catchRate:45, expYield:60, evo:null },
+        { id:40, name:"哈克龙", type:"龙", baseHp:61, baseAtk:84, baseDef:65, baseSpeed:70, catchRate:45, expYield:147, evo:null },
+        { id:41, name:"快龙", type:"龙/飞", baseHp:91, baseAtk:134, baseDef:95, baseSpeed:80, catchRate:45, expYield:270, evo:null },
+        { id:42, name:"大岩蛇", type:"岩石/地", baseHp:35, baseAtk:45, baseDef:160, baseSpeed:70, catchRate:45, expYield:108, evo:null },
+        { id:43, name:"独角犀牛", type:"岩石/地", baseHp:80, baseAtk:85, baseDef:95, baseSpeed:25, catchRate:120, expYield:135, evo:null },
+        { id:44, name:"袋兽", type:"普通", baseHp:105, baseAtk:95, baseDef:80, baseSpeed:90, catchRate:45, expYield:175, evo:null }
+    ];
+
+    // 克制表简化版
+    const typeChart = {
+        "火":{ "草":2, "虫":2, "水":0.5, "岩石":0.5 },
+        "水":{ "火":2, "岩石":2, "草":0.5, "电":0.5 },
+        "草":{ "水":2, "岩石":2, "火":0.5, "虫":0.5, "飞行":0.5 },
+        "电":{ "水":2, "飞行":2, "草":0.5, "电":0.5 },
+        "飞行":{ "草":2, "虫":2, "电":0.5, "岩石":0.5 },
+        "格斗":{ "普通":2, "岩石":2, "虫":0.5, "毒":0.5, "飞行":0.5 },
+        "毒":{ "草":2, "虫":0.5, "岩石":0.5 },
+        "岩石":{ "火":2, "飞行":2, "格斗":0.5, "地面":0.5 },
+        "虫":{ "草":2, "火":0.5, "飞行":0.5 },
+        "幽灵":{ "幽灵":2, "普通":0 },
+        "龙":{ "龙":2 },
+        "普通":{ "岩石":0.5, "幽灵":0 }
+    };
+
+    function createPokemon(id, level=5) {
+        let base = POKEMON_LIST.find(p=>p.id===id);
+        if(!base) base = POKEMON_LIST[0];
+        let hp = Math.floor((base.baseHp*2*level)/100)+level+10;
+        return {
+            id:base.id, name:base.name, type:base.type, level:level,
+            maxHp:hp, hp:hp,
+            attack:Math.floor((base.baseAtk*2*level)/100)+5,
+            defense:Math.floor((base.baseDef*2*level)/100)+5,
+            speed:Math.floor((base.baseSpeed*2*level)/100)+5,
+            exp:0, baseExp:base.expYield, catchRate:base.catchRate
+        };
+    }
+
+    // ======================= 多场景地图定义 =======================
+    // 每个场景: name, tiles二维数组(每个格子: type, symbol, encounter, exitTo?, npc?)
+    const SCENES = {
+        "pallet": {
+            name: "真新镇",
+            width: 7, height: 6,
+            tiles: [
+                ["wall","wall","wall","wall","wall","wall","wall"],
+                ["wall","town","town","town","town","door","wall"],
+                ["wall","town","town","town","town","town","wall"],
+                ["wall","town","town","town","town","town","wall"],
+                ["wall","town","town","town","town","town","wall"],
+                ["wall","wall","wall","wall","wall","wall","wall"]
+            ],
+            exit: { x:1, y:5, target:"route1", targetX:4, targetY:0 }, // 下方出口
+            npcs: { "2,2": { name:"大木博士", text:"欢迎！给你一些道具。", action:()=>{ player.items.potion+=3; player.items.pokeball+=5; addLog("大木博士: 送你3个伤药和5个精灵球！"); updateUI(); } } }
+        },
+        "route1": {
+            name: "1号道路",
+            width: 8, height: 8,
+            tiles: Array(8).fill().map(()=>Array(8).fill("grass")),
+            exit: { x:4, y:0, target:"pallet", targetX:1, targetY:5 },  // 回到真新镇
+            encounterRate: 0.25,
+            pokemonPool: [1,4,7,10,13,16,18,20,22,25,28,31,34,39]
+        },
+        "viridian": {
+            name: "常青森林",
+            width: 10, height: 8,
+            tiles: Array(8).fill().map(()=>Array(10).fill("grass")),
+            exit: { x:9, y:4, target:"pewter", targetX:0, targetY:3 },
+            encounterRate: 0.35,
+            pokemonPool: [1,2,4,10,11,12,13,14,18,22,31,34]
+        },
+        "pewter": {
+            name: "深灰市",
+            width: 8, height: 6,
+            tiles: [
+                ["wall","wall","wall","wall","wall","wall","wall","wall"],
+                ["wall","town","town","town","gym","town","town","wall"],
+                ["wall","town","town","shop","town","town","town","wall"],
+                ["wall","town","town","town","town","town","town","wall"],
+                ["wall","town","town","town","town","town","town","wall"],
+                ["wall","wall","wall","wall","wall","wall","wall","wall"]
+            ],
+            exit: { x:0, y:3, target:"viridian", targetX:9, targetY:4 },
+            gymPos: { x:4, y:1 },   // 道馆格子坐标
+            npcs: { "3,2": { name:"店员", text:"伤药 300元 要买吗？", action:()=>{ if(player.money>=300){ player.money-=300; player.items.potion++; addLog("购买伤药成功！"); updateUI();} else addLog("钱不够！"); } } }
+        },
+        "pewter_gym": {
+            name: "深灰道馆",
+            width: 5, height: 5,
+            tiles: [
+                ["wall","wall","wall","wall","wall"],
+                ["wall","gym","gym","gym","wall"],
+                ["wall","gym","leader","gym","wall"],
+                ["wall","gym","gym","gym","wall"],
+                ["wall","wall","wall","wall","wall"]
+            ],
+            exit: { x:1, y:3, target:"pewter", targetX:4, targetY:1 },
+            leader: { x:2, y:2, name:"小刚", team:[{id:42, level:12},{id:25, level:10}], badge:"灰色徽章", reward:1200 },
+            encounterRate: 0,
+        }
+    };
+
+    // 补充一些额外场景：华蓝市等可后续添加，为了演示已够丰富
+    // 初始化玩家数据
+    let player = {
+        scene: "pallet",
+        x: 3, y: 4,
+        badges: [],
+        money: 3000,
+        items: { potion:5, pokeball:10 },
+        team: [],
+        box: [],
+        currentPokemon: 0
+    };
+    // 起始队伍
+    player.team.push(createPokemon(18,5)); // 皮卡丘
+    player.currentPokemon = 0;
+
+    let inBattle = false;
+    let wildPokemon = null;
+    let isGymBattle = false;
+    let gymLeaderData = null;
+
+    // DOM 元素
+    const mapGridDiv = document.getElementById('map-grid');
+    const areaNameSpan = document.getElementById('area-name');
+    const badgeSpan = document.getElementById('badge-count');
+    const moneySpan = document.getElementById('money');
+    const potionSpan = document.getElementById('potion-num');
+    const ballSpan = document.getElementById('ball-num');
+    const logDiv = document.getElementById('game-log');
+    const attackBtn = document.getElementById('btn-attack');
+    const itemBtn = document.getElementById('btn-item');
+    const catchBtn = document.getElementById('btn-catch');
+    const runBtn = document.getElementById('btn-run');
+    const switchBtn = document.getElementById('btn-switch');
+    const interactBtn = document.getElementById('btn-interact');
+
+    function addLog(msg) {
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerText = msg;
+        logDiv.appendChild(entry);
+        logDiv.scrollTop = logDiv.scrollHeight;
+        while(logDiv.children.length > 40) logDiv.removeChild(logDiv.firstChild);
+    }
+
+    function updateUI() {
+        areaNameSpan.innerText = SCENES[player.scene].name;
+        badgeSpan.innerText = player.badges.length;
+        moneySpan.innerText = player.money;
+        potionSpan.innerText = player.items.potion;
+        ballSpan.innerText = player.items.pokeball;
+        renderMap();
+        let inCombat = inBattle;
+        attackBtn.disabled = !inCombat;
+        itemBtn.disabled = !inCombat;
+        catchBtn.disabled = !inCombat;
+        runBtn.disabled = !inCombat;
+        switchBtn.disabled = !inCombat;
+        interactBtn.disabled = inCombat;
+    }
+
+    function renderMap() {
+        let scene = SCENES[player.scene];
+        let w = scene.width, h = scene.height;
+        mapGridDiv.style.gridTemplateColumns = `repeat(${w}, 40px)`;
+        mapGridDiv.innerHTML = '';
+        for(let row=0; row<h; row++) {
+            for(let col=0; col<w; col++) {
+                let tileType = scene.tiles[row][col];
+                let tileDiv = document.createElement('div');
+                tileDiv.className = 'tile';
+                // 样式
+                if(tileType === 'wall') tileDiv.classList.add('tile-wall');
+                else if(tileType === 'grass') tileDiv.classList.add('tile-grass');
+                else if(tileType === 'town') tileDiv.classList.add('tile-town');
+                else if(tileType === 'gym') tileDiv.classList.add('tile-gym');
+                else if(tileType === 'door') tileDiv.classList.add('tile-door');
+                else tileDiv.classList.add('tile-town');
+                // 显示图标
+                if(tileType === 'grass') tileDiv.innerText = '🌿';
+                else if(tileType === 'town') tileDiv.innerText = '🏠';
+                else if(tileType === 'gym') tileDiv.innerText = '⚔️';
+                else if(tileType === 'door') tileDiv.innerText = '🚪';
+                else if(tileType === 'wall') tileDiv.innerText = '■';
+                else tileDiv.innerText = '·';
+                if(player.scene===player.scene && player.x===col && player.y===row) {
+                    tileDiv.classList.add('tile-player');
+                    tileDiv.innerText = '🧑';
+                }
+                mapGridDiv.appendChild(tileDiv);
+            }
+        }
+    }
+
+    // 移动逻辑
+    function tryMove(dx, dy) {
+        if(inBattle) { addLog("战斗中无法移动！"); return false; }
+        let scene = SCENES[player.scene];
+        let newX = player.x + dx;
+        let newY = player.y + dy;
+        if(newX<0 || newX>=scene.width || newY<0 || newY>=scene.height) { addLog("无法通过！"); return false; }
+        let tile = scene.tiles[newY][newX];
+        if(tile === 'wall') { addLog("被墙壁挡住了"); return false; }
+        // 移动
+        player.x = newX;
+        player.y = newY;
+        addLog(`移动到了 ${scene.name} (${player.x+1},${player.y+1})`);
+        renderMap();
+        // 检查出口
+        if(scene.exit && player.x===scene.exit.x && player.y===scene.exit.y) {
+            let targetScene = scene.exit.target;
+            player.scene = targetScene;
+            player.x = scene.exit.targetX;
+            player.y = scene.exit.targetY;
+            addLog(`🔁 进入 ${SCENES[targetScene].name}`);
+            renderMap();
+            updateUI();
+            return true;
+        }
+        // 检查NPC互动触发(对话按钮手动触发，这里只做提示)
+        let npcKey = `${player.x},${player.y}`;
+        if(scene.npcs && scene.npcs[npcKey]) {
+            addLog(`💬 这里有${scene.npcs[npcKey].name}，点击「对话」按钮交流。`);
+        }
+        // 道馆馆主检测 (特殊)
+        if(scene.leader && player.x===scene.leader.x && player.y===scene.leader.y) {
+            addLog(`🏛️ 馆主就在这里！点击「对话」挑战！`);
+        }
+        // 随机遇敌（草地等且非战斗）
+        if(!inBattle && scene.encounterRate && tile==='grass') {
+            let rate = scene.encounterRate;
+            if(Math.random() < rate) {
+                let pool = scene.pokemonPool || [1,4,7,10,13,16,18,20,22,25,28,31,34,39];
+                let randId = pool[Math.floor(Math.random()*pool.length)];
+                let level = Math.floor(Math.random()*6)+3 + Math.floor(player.badges.length/2);
+                level = Math.min(35, Math.max(2, level));
+                wildPokemon = createPokemon(randId, level);
+                inBattle = true;
+                isGymBattle = false;
+                addLog(`🌿 野生的 ${wildPokemon.name} Lv.${wildPokemon.level} 出现了！`);
+                updateUI();
+                return true;
+            }
+        }
+        updateUI();
+        return true;
+    }
+
+    // 战斗系统
+    async function battleAction(action) {
+        if(!inBattle) return;
+        if(!wildPokemon) { endBattle(false); return; }
+        let pkm = player.team[player.currentPokemon];
+        if(pkm.hp<=0) { addLog("当前宝可梦无法战斗！请切换"); return; }
+        if(action==='attack') {
+            let eff = 1;
+            if(typeChart[pkm.type] && typeChart[pkm.type][wildPokemon.type]) eff = typeChart[pkm.type][wildPokemon.type];
+            let damage = Math.floor((((2*pkm.level/5+2)*pkm.attack*50)/wildPokemon.defense)/50)+2;
+            damage = Math.floor(damage*(0.85+Math.random()*0.3)*eff);
+            damage = Math.max(1, damage);
+            wildPokemon.hp -= damage;
+            addLog(`${pkm.name} 攻击！造成 ${damage} 伤害${eff>1?" 效果拔群！":eff<1?" 效果不佳":""}`);
+            if(wildPokemon.hp<=0) { winBattle(); return; }
+            enemyTurn();
+        } else if(action==='item') {
+            if(player.items.potion<=0) { addLog("没有伤药"); return; }
+            player.items.potion--;
+            let heal = Math.floor(pkm.maxHp*0.4);
+            pkm.hp = Math.min(pkm.maxHp, pkm.hp+heal);
+            addLog(`使用伤药，${pkm.name} 恢复 ${heal} HP`);
+            updateUI();
+            enemyTurn();
+        } else if(action==='catch') {
+            if(player.items.pokeball<=0) { addLog("精灵球不足"); return; }
+            player.items.pokeball--;
+            updateUI();
+            let rate = Math.floor((wildPokemon.catchRate*100)/(255*Math.ceil(wildPokemon.hp/wildPokemon.maxHp*3)));
+            let success = Math.random() < (rate/255);
+            addLog(`投出精灵球！`);
+            if(success) {
+                addLog(`✨ 成功捕捉 ${wildPokemon.name}！`);
+                if(player.team.length<6) player.team.push(wildPokemon);
+                else player.box.push(wildPokemon);
+                endBattle(true);
+                return;
+            } else {
+                addLog(`${wildPokemon.name} 挣脱了！`);
+                enemyTurn();
+            }
+        } else if(action==='run') {
+            let escape = Math.random() < 0.5 + (pkm.speed/(wildPokemon.speed+50));
+            if(escape) { addLog("成功逃跑"); endBattle(false); return; }
+            else { addLog("逃跑失败"); enemyTurn(); }
+        } else if(action==='switch') {
+            // 简单切换下一只
+            let start = player.currentPokemon;
+            for(let i=0;i<player.team.length;i++) {
+                let idx = (start+i+1)%player.team.length;
+                if(player.team[idx].hp>0) {
+                    player.currentPokemon = idx;
+                    addLog(`换上了 ${player.team[idx].name}`);
+                    updateUI();
+                    enemyTurn();
+                    return;
+                }
+            }
+            addLog("没有可战斗的宝可梦！");
+        }
+    }
+
+    function enemyTurn() {
+        if(!wildPokemon || wildPokemon.hp<=0) return;
+        let pkm = player.team[player.currentPokemon];
+        let eff = 1;
+        if(typeChart[wildPokemon.type] && typeChart[wildPokemon.type][pkm.type]) eff = typeChart[wildPokemon.type][pkm.type];
+        let damage = Math.floor((((2*wildPokemon.level/5+2)*wildPokemon.attack*45)/pkm.defense)/50)+2;
+        damage = Math.floor(damage*(0.85+Math.random()*0.3)*eff);
+        damage = Math.max(1, damage);
+        pkm.hp -= damage;
+        addLog(`💥 ${wildPokemon.name} 攻击！造成 ${damage} 伤害`);
+        if(pkm.hp<=0) {
+            addLog(`${pkm.name} 倒下了！`);
+            let alive = false;
+            for(let i=0;i<player.team.length;i++) {
+                if(player.team[i].hp>0) { player.currentPokemon=i; alive=true; addLog(`派出 ${player.team[i].name}`); break; }
+            }
+            if(!alive) {
+                addLog("全员失去战斗能力...回到宝可梦中心。");
+                player.team.forEach(p=>p.hp=p.maxHp);
+                player.scene="pallet";
+                player.x=3; player.y=4;
+                inBattle=false;
+                wildPokemon=null;
+                updateUI();
+                renderMap();
+                return;
+            }
+        }
+        updateUI();
+    }
+
+    function winBattle() {
+        let gainExp = Math.floor(wildPokemon.baseExp * wildPokemon.level / 6);
+        let pkm = player.team[player.currentPokemon];
+        pkm.exp += gainExp;
+        addLog(`获得 ${gainExp} 经验值！`);
+        let need = 100 + (pkm.level-1)*50;
+        while(pkm.exp>=need) {
+            pkm.level++;
+            pkm.exp-=need;
+            pkm.maxHp = Math.floor(pkm.maxHp*1.05)+2;
+            pkm.attack+=3;
+            pkm.defense+=2;
+            pkm.speed+=2;
+            pkm.hp = pkm.maxHp;
+            addLog(`🎉 ${pkm.name} 提升到 Lv.${pkm.level}！`);
+            need = 100+(pkm.level-1)*50;
+        }
+        if(isGymBattle && gymLeaderData) {
+            if(!player.badges.includes(gymLeaderData.badge)) {
+                player.badges.push(gymLeaderData.badge);
+                player.money += gymLeaderData.reward;
+                addLog(`🏅 获得 ${gymLeaderData.badge}！奖金 ${gymLeaderData.reward} 元`);
+            }
+        } else {
+            let moneyGain = wildPokemon.level * 20;
+            player.money += moneyGain;
+            addLog(`💰 获得 ${moneyGain} 金钱`);
+        }
+        endBattle(true);
+    }
+
+    function endBattle(victory) {
+        inBattle = false;
+        wildPokemon = null;
+        isGymBattle = false;
+        gymLeaderData = null;
+        updateUI();
+        if(victory) addLog("战斗胜利！");
+        else addLog("战斗结束。");
+    }
+
+    // NPC交互 (包括道馆挑战)
+    function interact() {
+        if(inBattle) { addLog("战斗中无法对话"); return; }
+        let scene = SCENES[player.scene];
+        let key = `${player.x},${player.y}`;
+        if(scene.npcs && scene.npcs[key]) {
+            scene.npcs[key].action();
+            return;
+        }
+        if(scene.leader && player.x===scene.leader.x && player.y===scene.leader.y) {
+            // 道馆挑战
+            if(player.badges.includes(scene.leader.badge)) {
+                addLog(`馆主: 你已经拥有${scene.leader.badge}，去挑战更强的道馆吧！`);
+                return;
+            }
+            addLog(`🏆 馆主: 挑战开始！`);
+            let leaderTeam = scene.leader.team;
+            let firstMon = leaderTeam[0];
+            wildPokemon = createPokemon(firstMon.id, firstMon.level);
+            isGymBattle = true;
+            gymLeaderData = scene.leader;
+            inBattle = true;
+            addLog(`馆主派出了 ${wildPokemon.name} Lv.${wildPokemon.level}！`);
+            updateUI();
+            return;
+        }
+        addLog("这里没有可以互动的人或物。");
+    }
+
+    // 事件绑定
+    document.getElementById('move-up').onclick = () => tryMove(0, -1);
+    document.getElementById('move-down').onclick = () => tryMove(0, 1);
+    document.getElementById('move-left').onclick = () => tryMove(-1, 0);
+    document.getElementById('move-right').onclick = () => tryMove(1, 0);
+    attackBtn.onclick = () => battleAction('attack');
+    itemBtn.onclick = () => battleAction('item');
+    catchBtn.onclick = () => battleAction('catch');
+    runBtn.onclick = () => battleAction('run');
+    switchBtn.onclick = () => battleAction('switch');
+    interactBtn.onclick = () => interact();
+
+    // 初始渲染
+    updateUI();
+    addLog("使用方向键移动，站在道馆馆主或NPC旁点击「对话」按钮。");
+</script>
+</body>
+</html>
